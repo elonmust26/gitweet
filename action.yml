@@ -1,0 +1,97 @@
+name: 'gitweet'
+description: 'Generate a pre-filled tweet link for your release. Opens X with your text ready to post — no API key needed.'
+author: 'ElonCmedia'
+
+inputs:
+  template:
+    description: 'Tweet template. Variables: {name} {version} {description} {url} {hashtags}'
+    required: false
+    default: 'Just shipped {name} {version} — {description}\n\n{hashtags}\n{url}'
+  hashtags:
+    description: 'Hashtags to include (e.g. "#OpenSource #DevTools")'
+    required: false
+    default: '#OpenSource'
+  url:
+    description: 'Custom URL to share (defaults to the GitHub repo URL)'
+    required: false
+    default: ''
+  platform:
+    description: 'Platform to share on: "twitter" or "linkedin"'
+    required: false
+    default: 'twitter'
+
+outputs:
+  tweet_url:
+    description: 'The pre-filled tweet/share URL to open or post in a comment'
+    value: ${{ steps.gitweet.outputs.tweet_url }}
+  tweet_text:
+    description: 'The generated tweet text'
+    value: ${{ steps.gitweet.outputs.tweet_text }}
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Generate tweet link
+      id: gitweet
+      shell: bash
+      run: |
+        # Read inputs
+        TEMPLATE="${{ inputs.template }}"
+        HASHTAGS="${{ inputs.hashtags }}"
+        CUSTOM_URL="${{ inputs.url }}"
+        PLATFORM="${{ inputs.platform }}"
+
+        # Get project info from package.json if present
+        if [ -f "package.json" ]; then
+          NAME=$(node -e "try{const p=JSON.parse(require('fs').readFileSync('package.json','utf8'));console.log(p.name||'')}catch{}")
+          DESC=$(node -e "try{const p=JSON.parse(require('fs').readFileSync('package.json','utf8'));console.log(p.description||'')}catch{}")
+          PKG_VERSION=$(node -e "try{const p=JSON.parse(require('fs').readFileSync('package.json','utf8'));console.log(p.version||'')}catch{}")
+        fi
+
+        # Get version from release tag or git tag
+        VERSION="${{ github.event.release.tag_name }}"
+        if [ -z "$VERSION" ]; then
+          VERSION=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+        fi
+        if [ -z "$VERSION" ]; then
+          VERSION="$PKG_VERSION"
+        fi
+        VERSION=$(echo "$VERSION" | sed 's/^v//')
+        [ -n "$VERSION" ] && VERSION="v$VERSION"
+
+        # Repo URL
+        REPO_URL="${CUSTOM_URL:-https://github.com/${{ github.repository }}}"
+
+        # Substitute template variables
+        TEXT="$TEMPLATE"
+        TEXT="${TEXT//\{name\}/${NAME:-${{ github.event.repository.name }}}}"
+        TEXT="${TEXT//\{version\}/$VERSION}"
+        TEXT="${TEXT//\{description\}/${DESC:-${{ github.event.repository.description }}}}"
+        TEXT="${TEXT//\{url\}/$REPO_URL}"
+        TEXT="${TEXT//\{hashtags\}/$HASHTAGS}"
+        TEXT="${TEXT//\\n/$'\n'}"
+
+        # URL encode
+        ENCODED=$(node -e "console.log(encodeURIComponent(process.argv[1]))" "$TEXT")
+
+        # Build share URL
+        if [ "$PLATFORM" = "linkedin" ]; then
+          SHARE_URL="https://www.linkedin.com/sharing/share-offsite/?url=$(node -e "console.log(encodeURIComponent('$REPO_URL'))")&summary=$ENCODED"
+        else
+          SHARE_URL="https://x.com/intent/tweet?text=$ENCODED"
+        fi
+
+        echo "tweet_url=$SHARE_URL" >> $GITHUB_OUTPUT
+        echo "tweet_text=$TEXT" >> $GITHUB_OUTPUT
+
+        echo "### 🐦 gitweet — Share your release" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "**[👉 Click to post on X / Twitter]($SHARE_URL)**" >> $GITHUB_STEP_SUMMARY
+        echo "" >> $GITHUB_STEP_SUMMARY
+        echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+        echo "$TEXT" >> $GITHUB_STEP_SUMMARY
+        echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+
+branding:
+  icon: 'send'
+  color: 'blue'

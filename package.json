@@ -1,0 +1,37 @@
+{
+  "name": "gitweet",
+  "version": "0.1.0",
+  "description": "Generate a pre-filled tweet link for your GitHub project in one command. No API, no tokens — just a link that opens X with your release text ready to post.",
+  "type": "module",
+  "bin": {
+    "gitweet": "bin/gitweet.js"
+  },
+  "files": [
+    "bin",
+    "action.yml"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "github",
+    "twitter",
+    "x",
+    "tweet",
+    "release",
+    "launch",
+    "open-source",
+    "developer-tools",
+    "github-action",
+    "cli",
+    "share",
+    "social"
+  ],
+  "author": "Elon (@ElonCmedia)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elonmust26/gitweet.git"
+  },
+  "homepage": "https://github.com/elonmust26/gitweet#readme"
+}
